@@ -26,3 +26,7 @@ PATH="$PWD/.venv/bin:$PATH" .venv/bin/python scripts/execute_notebook.py
 The loader checks pg_database and runs sql/init.sql only on creation. Existing databases without ops.sources are refused. Matching month hashes skip inserts and CSV regeneration. Weather conflicts retain the existing rows and the loader checks every value against the source. Processing changes require a separately reviewed migration. Avoid concurrent runs.
 
 Extend MONTHS in src/download_data.py for future winter months in chronological order. Check weather coverage before adding new months. The NOAA history file grows over time. If a fresh download differs from the pinned snapshot, preserve the previous file and manifest, inspect the new .part file and compare overlapping observations. After review, remove only the affected key from the working manifest and move any cached original to an archive outside the project before rerunning. Changed BTS months already loaded require explicit reconciliation. Never overwrite a prior snapshot.
+
+## Day 2
+
+After the Day 1 load, run `sh scripts/run_day2.sh`. See [methods and output definitions](day2_methodology.md) for the full procedure.

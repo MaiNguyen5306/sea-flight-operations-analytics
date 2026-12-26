@@ -1,0 +1,144 @@
+"""Build and verify the six Day 2 figures from compact exports."""
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.ticker import PercentFormatter
+import pandas as pd
+import numpy as np
+from .day2 import OUT, RATES, rates
+
+NAVY, TEAL, GOLD, GRAY = '#123451','#007873','#bb5024','#506882'
+COLORS = dict(SEA=TEAL,National=NAVY,DEN=GOLD,MSP='#755899',PDX='#498abe')
+plt.rcParams.update({'font.family':'DejaVu Sans','font.size':11,'text.color':NAVY,
+    'axes.labelcolor':NAVY,'axes.spines.top':False,'axes.spines.right':False,
+    'axes.spines.left':False,'axes.spines.bottom':False,'xtick.color':GRAY,'ytick.color':GRAY,
+    'xtick.major.size':0,'ytick.major.size':0,'axes.axisbelow':True,'grid.color':'#dce5ea'})
+
+
+def read(name):
+    data = pd.read_csv(OUT/(name+'.csv'))
+    if 'delay_pct' in data:
+        np.testing.assert_allclose(data[RATES], rates(data)[RATES],atol=1e-7)
+    return data
+
+
+def canvas(num, title, subtitle, **kw):
+    fig, axes = plt.subplots(figsize=(12,6.75),**kw)
+    fig.subplots_adjust(top=.72,bottom=.16,left=.12,right=.955,wspace=.32)
+    fig.text(.055,.91,f'SEA    /    WINTER OPERATIONS                                      {num:02}    /    06',color=TEAL,weight='bold',fontsize=10)
+    fig.text(.055,.825,title,fontsize=21,weight='bold')
+    fig.text(.055,.77,subtitle,color=GRAY)
+    return fig,axes
+
+
+def finish(fig,name,note):
+    fig.text(.055,.045,'BTS  /  NOAA     •     Dec–Feb, 2022–23 through 2025–26     |     '+note,fontsize=9,color=GRAY)
+    fig.savefig('figures/'+name+'.png',dpi=190)
+    plt.close(fig)
+    print('PASS',name)
+
+
+def bars(ax,x,labels,color,title,fmt):
+    artist = ax.barh(labels,x,color=color,height=.56)
+    np.testing.assert_allclose([p.get_width() for p in artist],x)
+    ax.bar_label(artist,labels=[fmt.format(v) for v in x],padding=5,fontsize=10)
+    ax.set_xlim(0,max(x)*1.32)
+    ax.set_title(title,loc='left',fontsize=12,weight='bold',color=NAVY,pad=10)
+    ax.xaxis.set_visible(False)
+
+
+def line(ax,x,y,**kwargs):
+    artist, = ax.plot(x,y,**kwargs)
+    np.testing.assert_allclose(artist.get_ydata(),y)
+    np.testing.assert_array_equal(artist.get_xdata(),x)
+    return artist
+
+
+def generate():
+    b = read('benchmarks')
+    ops = read('operations').query('eligible')
+    all_b = b[b.period=='All'].sort_values('delay_pct')
+    titles = ['Delayed 15+ min  /  observed','Canceled  /  scheduled']
+    fig,axes = canvas(1,'Winter departure reliability by airport',
+        'Rates pool flight counts across all four winters. The national benchmark includes all four airports.',ncols=2)
+    for ax,metric,title in zip(axes,RATES,titles):
+        bars(ax,all_b[metric],all_b.label,[TEAL if x=='SEA' else '#94adbf' for x in all_b.label],title,'{:.2f}%')
+    finish(fig,'01_airports','Benchmarks differ in traffic and network mix.')
+
+    fig,axes = canvas(2,'Four winters of departure performance',
+        'Each point represents a separate December–February window. Vertical scales differ.',ncols=2)
+    fig.subplots_adjust(top=.64)
+    for ax,metric,title in zip(axes,RATES,titles):
+        for label,color in COLORS.items():
+            sub = b[(b.label==label)&(b.period!='All')].sort_values('period')
+            line(ax,[s[:4]+'–'+s[-2:] for s in sub.period],sub[metric],color=color,marker='o',
+                 lw=3 if label=='SEA' else 1.6,label=label,ls='--' if label=='National' else '-')
+        ax.grid(axis='y')
+        ax.set_title(title,loc='left',fontsize=12,color=NAVY,weight='bold')
+        ax.yaxis.set_major_formatter(PercentFormatter(100,1))
+        ax.set_ylim(bottom=0)
+    fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',bbox_to_anchor=(.5,.765),ncol=5,frameon=False)
+    finish(fig,'02_winters','Rates use each winter’s full denominator.')
+
+    grid = ops[ops.dim=='grid'].copy()
+    grid[['dow','hour']] = grid.label.str.split('-',expand=True).astype(int)
+    matrix = grid.pivot(index='dow',columns='hour',values='delay_pct').reindex(index=range(1,8),columns=range(24))
+    fig,ax = canvas(3,'SEA departure delays by weekday and hour',
+        'Share of observed departures delayed 15+ minutes (%)  •  Local scheduled hour  •  Blank cells lack sufficient volume')
+    fig.subplots_adjust(left=.10,right=.965,bottom=.24)
+    cmap = LinearSegmentedColormap.from_list('sea',['#edf6f5','#7bc4bc','#007873',NAVY])
+    im = ax.imshow(matrix,cmap=cmap,aspect='auto',vmin=0,vmax=35)
+    np.testing.assert_allclose(im.get_array().filled(np.nan),matrix)
+    for (i,j),v in np.ndenumerate(matrix.values):
+        if np.isfinite(v):
+            ax.text(j,i,f'{v:.0f}',ha='center',va='center',fontsize=9,color='white' if v>18 else NAVY)
+    ax.set_xticks(range(24),[f'{i:02}' for i in range(24)])
+    ax.set_yticks(range(7),'Mon Tue Wed Thu Fri Sat Sun'.split())
+    fig.colorbar(im,cax=fig.add_axes([.32,.125,.42,.024]),orientation='horizontal',format=PercentFormatter(100,0))
+    finish(fig,'03_hours','Minimum 500 scheduled and 450 observed flights per cell.')
+
+    airlines = ops[ops.dim=='airline'].sort_values('delay_pct')
+    fig,axes = canvas(4,'SEA airline delay rates and delayed flight counts',
+        'Reporting carrier codes  •  Sorted by rate  •  A large schedule can produce more delayed flights at a lower rate.',ncols=2)
+    for ax,metric,title,color,fmt in zip(axes,['delay_pct','delayed'],[titles[0],'Delayed flights'],[TEAL,NAVY],['{:.1f}%','{:,.0f}']):
+        bars(ax,airlines[metric],airlines.label,color,title,fmt)
+    finish(fig,'04_airlines','Minimum 500 scheduled and 450 observed flights per carrier.')
+
+    snow = read('weather').query("dim=='snow'").set_index('label').loc[['measurable','trace','zero']]
+    fig,axes = canvas(5,'SEA disruption rates by daily snowfall',
+        'Daily observations at Sea-Tac  •  Groups pool flights across dates and differ in size and schedule mix.',ncols=2)
+    fig.subplots_adjust(left=.18,wspace=.58)
+    labels = [f'{s.title()}  ({n} days)' for s,n in zip(snow.index,snow.days)]
+    for ax,metric,title in zip(axes,RATES,titles):
+        bars(ax,snow[metric],labels,[GOLD,'#8caabb',TEAL],title,'{:.2f}%')
+    finish(fig,'05_snow','Daily associations cannot establish individual flight causes.')
+
+    events = read('events')
+    tl = read('timeline')
+    fig,axes = canvas(6,'SEA recovery after significant snowfall',
+        'Daily rate minus matched baseline (pp)   •   Teal = delays     Orange = cancellations     Shading = snowfall episode',
+        nrows=len(events),sharex=True,sharey=True)
+    fig.subplots_adjust(left=.26,hspace=.28,top=.70,bottom=.17)
+    for ax,e in zip(axes,events.itertuples()):
+        g = tl[tl.event==e.event]
+        x = (pd.to_datetime(g.date)-pd.Timestamp(e.end)).dt.days
+        ax.axvspan((pd.Timestamp(e.event)-pd.Timestamp(e.end)).days-.45,.45,color='#dceaf2')
+        ax.axhline(2,color=GRAY,ls='--',lw=1)
+        for metric,base,color in zip(RATES,['normal_delay','normal_cancel'],[TEAL,GOLD]):
+            line(ax,x,g[metric]-g[base],color=color,marker='o',ms=3,lw=1.6)
+        status = f'Day {int(e.days_2pp)}' if pd.notna(e.days_2pp) else 'Unresolved'
+        ax.text(-.065,.5,e.event+(' *' if e.partial else '')+'\n'+status,va='center',ha='right',
+                transform=ax.transAxes,fontsize=10,weight='bold')
+        ax.set_yticks([0,40])
+        ax.tick_params(labelsize=8)
+        if e.followup<14:
+            ax.axvspan(e.followup+.5,14.5,color='#f1f3f5')
+    axes[-1].set_xticks(range(-6,15,2))
+    axes[-1].set_xlim(-6.5,14.5)
+    axes[-1].set_xlabel('Days from final snow day   /   Dashed line = +2 pp threshold for both rates on two successive days',fontsize=10)
+    finish(fig,'06_recovery','Labels show onset. * Partial flight coverage. Gray marks excluded follow-up.')
+
+
+if __name__=='__main__':
+    generate()
