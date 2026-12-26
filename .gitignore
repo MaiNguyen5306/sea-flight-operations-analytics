@@ -28,3 +28,11 @@ dump*.sql
 *.dly
 *.swp
 .pytest_cache/
+!reports/day2/benchmarks.csv
+!reports/day2/operations.csv
+!reports/day2/weather.csv
+!reports/day2/daily.csv
+!reports/day2/events.csv
+!reports/day2/phases.csv
+!reports/day2/timeline.csv
+!reports/day2/matched.csv
