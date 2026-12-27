@@ -99,10 +99,17 @@ def generate():
     finish(fig,'03_hours','Minimum 500 scheduled and 450 observed flights per cell.')
 
     airlines = ops[ops.dim=='airline'].sort_values('delay_pct')
-    fig,axes = canvas(4,'SEA airline delay rates and delayed flight counts',
-        'Reporting carrier codes  •  Sorted by rate  •  A large schedule can produce more delayed flights at a lower rate.',ncols=2)
+    # BTS On-Time airline selector. See docs/data_sources.md.
+    names = dict(QX='Horizon Air', HA='Hawaiian Airlines', F9='Frontier Airlines',
+                 NK='Spirit Airlines', AS='Alaska Airlines', AA='American Airlines',
+                 WN='Southwest Airlines', DL='Delta Air Lines', OO='SkyWest Airlines',
+                 UA='United Airlines')
+    fig,axes = canvas(4,'Horizon had the highest rate, Alaska the most delays',
+        'Eligible SEA reporting carriers  •  Horizon Air (QX) appears only in December 2022. Alaska Airlines (AS) spans all 361 dates.',ncols=2)
+    fig.subplots_adjust(left=.23, wspace=.27)
     for ax,metric,title,color,fmt in zip(axes,['delay_pct','delayed'],[titles[0],'Delayed flights'],[TEAL,NAVY],['{:.1f}%','{:,.0f}']):
-        bars(ax,airlines[metric],airlines.label,color,title,fmt)
+        labels = [f'{names[c]} ({c})' for c in airlines.label] if metric=='delay_pct' else airlines.label
+        bars(ax,airlines[metric],labels,color,title,fmt)
     finish(fig,'04_airlines','Minimum 500 scheduled and 450 observed flights per carrier.')
 
     snow = read('weather').query("dim=='snow'").set_index('label').loc[['measurable','trace','zero']]

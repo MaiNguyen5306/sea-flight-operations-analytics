@@ -13,3 +13,15 @@ Use the [BTS Reporting Carrier On-Time Performance table](https://www.transtats.
 ## Reuse
 
 Credit U.S. DOT Bureau of Transportation Statistics and NOAA National Centers for Environmental Information, GHCN-Daily (Menne et al., DOI 10.7289/V5D21VHZ). U.S. federal government works generally fall outside U.S. copyright under [17 USC 105](https://www.law.cornell.edu/uscode/text/17/105). This does not license all third-party contributions. [NCEI documentation](https://www.ncei.noaa.gov/pub/data/cdo/documentation/GHCND_documentation.pdf) notes possible commercial re-export restrictions on international exchange data. This educational case study uses one U.S. station and shares code and compact quality summaries only. Check source-specific notices before redistributing original files or commercial products.
+
+## Carrier display labels
+
+On December 26, 2026, the [BTS on-time airline selector](https://www.transtats.bts.gov/ONTIME/Airline.aspx) was checked for all ten eligible reporting codes. The chart uses common airline names without corporate suffixes. Codes identify the reporting carrier in the historical records. Coverage varies by carrier.
+
+| Code | Airline | Code | Airline |
+|---|---|---|---|
+| AA | American Airlines | NK | Spirit Airlines |
+| AS | Alaska Airlines | OO | SkyWest Airlines |
+| DL | Delta Air Lines | QX | Horizon Air |
+| F9 | Frontier Airlines | UA | United Airlines |
+| HA | Hawaiian Airlines | WN | Southwest Airlines |
