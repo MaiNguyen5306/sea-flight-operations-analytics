@@ -23,10 +23,10 @@ def read(name):
     return data
 
 
-def canvas(num, title, subtitle, **kw):
+def canvas(title, subtitle, **kw):
     fig, axes = plt.subplots(figsize=(12,6.75),**kw)
     fig.subplots_adjust(top=.72,bottom=.16,left=.12,right=.955,wspace=.32)
-    fig.text(.055,.91,f'SEA    /    WINTER OPERATIONS                                      {num:02}    /    06',color=TEAL,weight='bold',fontsize=10)
+    fig.text(.055,.91,'SEA    /    WINTER OPERATIONS',color=TEAL,weight='bold',fontsize=10)
     fig.text(.055,.825,title,fontsize=21,weight='bold')
     fig.text(.055,.77,subtitle,color=GRAY)
     return fig,axes
@@ -41,6 +41,7 @@ def finish(fig,name,note):
 
 def bars(ax,x,labels,color,title,fmt):
     artist = ax.barh(labels,x,color=color,height=.56)
+    np.testing.assert_allclose([p.get_x() for p in artist], 0)
     np.testing.assert_allclose([p.get_width() for p in artist],x)
     ax.bar_label(artist,labels=[fmt.format(v) for v in x],padding=5,fontsize=10)
     ax.set_xlim(0,max(x)*1.32)
@@ -58,24 +59,46 @@ def line(ax,x,y,**kwargs):
 def generate():
     b = read('benchmarks')
     ops = read('operations').query('eligible')
-    all_b = b[b.period=='All'].sort_values('delay_pct')
-    titles = ['Delayed 15+ min  /  observed','Canceled  /  scheduled']
-    fig,axes = canvas(1,'Winter departure reliability by airport',
-        'Rates pool flight counts across all four winters. The national benchmark includes all four airports.',ncols=2)
-    for ax,metric,title in zip(axes,RATES,titles):
-        bars(ax,all_b[metric],all_b.label,[TEAL if x=='SEA' else '#94adbf' for x in all_b.label],title,'{:.2f}%')
-    finish(fig,'01_airports','Benchmarks differ in traffic and network mix.')
+    airports = {
+        'SEA': 'Seattle–Tacoma\nInternational Airport (SEA)',
+        'National': 'U.S. national',
+        'PDX': 'Portland\nInternational Airport (PDX)',
+        'DEN': 'Denver\nInternational Airport (DEN)',
+        'MSP': 'Minneapolis–Saint Paul\nInternational Airport (MSP)',
+    }
+    all_b = b[b.period=='All'].set_index('label').loc[list(airports)]
+    colors = [TEAL, '#58626e', '#94adbf', '#94adbf', '#94adbf']
+    fig,axes = canvas('Winter departure reliability by airport',
+        'Rates pool flight counts across all four winters. The national benchmark includes all four airports.',
+        ncols=2, sharey=True)
+    fig.subplots_adjust(left=.295, right=.965, top=.62, bottom=.13, wspace=.18)
+    panels = [
+        ('delay_pct', 'Departure delay rate', '15+ minutes late among observed departures'),
+        ('cancel_pct', 'Cancellation rate', 'Canceled flights among all scheduled departures'),
+    ]
+    for ax,(metric,title,subtitle) in zip(axes,panels):
+        bars(ax,all_b[metric],list(airports.values()),colors,'','{:.2f}%')
+        ax.text(0,1.15,title,transform=ax.transAxes,fontsize=14,weight='bold')
+        ax.text(0,1.06,subtitle,transform=ax.transAxes,fontsize=10,color=GRAY)
+    axes[0].invert_yaxis()
+    axes[0].tick_params(axis='y',pad=14)
+    for tick in axes[0].get_yticklabels():
+        tick.set_multialignment('right')
+    axes[0].get_yticklabels()[0].set(color=TEAL,weight='bold')
+    finish(fig,'01_airports','Panels use different scales. Airport traffic and network mix vary.')
 
-    fig,axes = canvas(2,'Four winters of departure performance',
+    titles = ['Delayed 15+ min  /  observed','Canceled  /  scheduled']
+    fig,axes = canvas('Four winters of departure performance',
         'Each point represents a separate December–February window. Vertical scales differ.',ncols=2)
-    fig.subplots_adjust(top=.64)
-    for ax,metric,title in zip(axes,RATES,titles):
+    fig.subplots_adjust(top=.57)
+    for ax,(metric,title,subtitle) in zip(axes,panels):
         for label,color in COLORS.items():
             sub = b[(b.label==label)&(b.period!='All')].sort_values('period')
             line(ax,[s[:4]+'–'+s[-2:] for s in sub.period],sub[metric],color=color,marker='o',
                  lw=3 if label=='SEA' else 1.6,label=label,ls='--' if label=='National' else '-')
         ax.grid(axis='y')
-        ax.set_title(title,loc='left',fontsize=12,color=NAVY,weight='bold')
+        ax.text(0,1.15,title,transform=ax.transAxes,fontsize=14,weight='bold')
+        ax.text(0,1.06,subtitle,transform=ax.transAxes,fontsize=10,color=GRAY)
         ax.yaxis.set_major_formatter(PercentFormatter(100,1))
         ax.set_ylim(bottom=0)
     fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',bbox_to_anchor=(.5,.765),ncol=5,frameon=False)
@@ -84,7 +107,7 @@ def generate():
     grid = ops[ops.dim=='grid'].copy()
     grid[['dow','hour']] = grid.label.str.split('-',expand=True).astype(int)
     matrix = grid.pivot(index='dow',columns='hour',values='delay_pct').reindex(index=range(1,8),columns=range(24))
-    fig,ax = canvas(3,'SEA departure delays by weekday and hour',
+    fig,ax = canvas('SEA departure delays by weekday and hour',
         'Share of observed departures delayed 15+ minutes (%)  •  Local scheduled hour  •  Blank cells lack sufficient volume')
     fig.subplots_adjust(left=.10,right=.965,bottom=.24)
     cmap = LinearSegmentedColormap.from_list('sea',['#edf6f5','#7bc4bc','#007873',NAVY])
@@ -104,7 +127,7 @@ def generate():
                  NK='Spirit Airlines', AS='Alaska Airlines', AA='American Airlines',
                  WN='Southwest Airlines', DL='Delta Air Lines', OO='SkyWest Airlines',
                  UA='United Airlines')
-    fig,axes = canvas(4,'Horizon had the highest rate, Alaska the most delays',
+    fig,axes = canvas('Horizon had the highest rate, Alaska the most delays',
         'Eligible SEA reporting carriers  •  Horizon Air (QX) appears only in December 2022. Alaska Airlines (AS) spans all 361 dates.',ncols=2)
     fig.subplots_adjust(left=.23, wspace=.27)
     for ax,metric,title,color,fmt in zip(axes,['delay_pct','delayed'],[titles[0],'Delayed flights'],[TEAL,NAVY],['{:.1f}%','{:,.0f}']):
@@ -113,7 +136,7 @@ def generate():
     finish(fig,'04_airlines','Minimum 500 scheduled and 450 observed flights per carrier.')
 
     snow = read('weather').query("dim=='snow'").set_index('label').loc[['measurable','trace','zero']]
-    fig,axes = canvas(5,'SEA disruption rates by daily snowfall',
+    fig,axes = canvas('SEA disruption rates by daily snowfall',
         'Daily observations at Sea-Tac  •  Groups pool flights across dates and differ in size and schedule mix.',ncols=2)
     fig.subplots_adjust(left=.18,wspace=.58)
     labels = [f'{s.title()}  ({n} days)' for s,n in zip(snow.index,snow.days)]
@@ -123,7 +146,7 @@ def generate():
 
     events = read('events')
     tl = read('timeline')
-    fig,axes = canvas(6,'SEA recovery after significant snowfall',
+    fig,axes = canvas('SEA recovery after significant snowfall',
         'Daily rate minus matched baseline (pp)   •   Teal = delays     Orange = cancellations     Shading = snowfall episode',
         nrows=len(events),sharex=True,sharey=True)
     fig.subplots_adjust(left=.26,hspace=.28,top=.70,bottom=.17)

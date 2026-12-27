@@ -6,9 +6,7 @@ SEA’s delay rate was close to the national average, but the December 2022 snow
 
 ![SEA winter overview. Of 143,579 scheduled departures, 111,601 (77.73%) departed without a 15-minute delay, 28,765 (20.03%) left at least 15 minutes late and 3,213 (2.24%) were canceled.](figures/00_overview.png)
 
-Independent portfolio study of domestic reporting-carrier departures on 361 dates across four winters (December–February, 2022–23 through 2025–26). Rates pool flight counts across 12 selected months.
-
-The same 28,765 delays represent **20.03% of all scheduled departures** and **20.49% of 140,366 observed departures**. The latter excludes cancellations. On **14 measurable-snow dates**, airlines canceled 428 of 5,993 scheduled flights (7.14%).
+Scope: Domestic reporting-carrier departures across four winters (December–February, 2022–23 through 2025–26). Delay rates use observed departures, while cancellation rates use all scheduled departures.
 
 ## SEA’s delay rate was 0.29 percentage points below the national rate
 
@@ -16,7 +14,11 @@ The same 28,765 delays represent **20.03% of all scheduled departures** and **20
 
 SEA’s delay rate was 4.14 percentage points above Portland and 3.86 points below Denver. Gaps use unrounded rates. The national benchmark includes SEA, and peer airports differ in network and schedule mix.
 
-[Compare winter trends](figures/02_winters.png) · [View benchmark data](reports/day2/benchmarks.csv)
+![Departure delay and cancellation rates by winter for SEA, Portland, Denver, Minneapolis and the U.S. national benchmark.](figures/02_winters.png)
+
+SEA’s cancellation rate fell from **3.78% in 2022–23** to 0.88% in 2024–25, then rose slightly to **1.24% in 2025–26**.
+
+[View benchmark data](reports/day2/benchmarks.csv)
 
 ## Delay counts peaked at 11 a.m., rates at 8 p.m.
 
