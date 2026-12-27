@@ -3,6 +3,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 import pandas as pd
 import numpy as np
@@ -94,8 +95,9 @@ def generate():
     for ax,(metric,title,subtitle) in zip(axes,panels):
         for label,color in COLORS.items():
             sub = b[(b.label==label)&(b.period!='All')].sort_values('period')
-            line(ax,[s[:4]+'–'+s[-2:] for s in sub.period],sub[metric],color=color,marker='o',
+            line(ax,[s[2:4]+'–'+s[-2:] for s in sub.period],sub[metric],color=color,marker='o',
                  lw=3 if label=='SEA' else 1.6,label=label,ls='--' if label=='National' else '-')
+        ax.tick_params(axis='x', pad=10)
         ax.grid(axis='y')
         ax.text(0,1.15,title,transform=ax.transAxes,fontsize=14,weight='bold')
         ax.text(0,1.06,subtitle,transform=ax.transAxes,fontsize=10,color=GRAY)
@@ -107,10 +109,13 @@ def generate():
     grid = ops[ops.dim=='grid'].copy()
     grid[['dow','hour']] = grid.label.str.split('-',expand=True).astype(int)
     matrix = grid.pivot(index='dow',columns='hour',values='delay_pct').reindex(index=range(1,8),columns=range(24))
-    fig,ax = canvas('SEA departure delays by weekday and hour',
-        'Share of observed departures delayed 15+ minutes (%)  •  Local scheduled hour  •  Blank cells lack sufficient volume')
-    fig.subplots_adjust(left=.10,right=.965,bottom=.24)
+    fig,ax = plt.subplots(figsize=(12,6.75))
+    fig.subplots_adjust(left=.095, right=.955, top=.795, bottom=.335)
+    fig.text(.055,.91,'SEA departure delays by weekday and hour',fontsize=21,weight='bold')
+    fig.text(.055,.85,'Percentage of observed departures delayed 15+ minutes.',color=GRAY)
+    insufficient = '#dedfe2'
     cmap = LinearSegmentedColormap.from_list('sea',['#edf6f5','#7bc4bc','#007873',NAVY])
+    cmap = cmap.with_extremes(bad=insufficient)
     im = ax.imshow(matrix,cmap=cmap,aspect='auto',vmin=0,vmax=35)
     np.testing.assert_allclose(im.get_array().filled(np.nan),matrix)
     for (i,j),v in np.ndenumerate(matrix.values):
@@ -118,8 +123,18 @@ def generate():
             ax.text(j,i,f'{v:.0f}',ha='center',va='center',fontsize=9,color='white' if v>18 else NAVY)
     ax.set_xticks(range(24),[f'{i:02}' for i in range(24)])
     ax.set_yticks(range(7),'Mon Tue Wed Thu Fri Sat Sun'.split())
-    fig.colorbar(im,cax=fig.add_axes([.32,.125,.42,.024]),orientation='horizontal',format=PercentFormatter(100,0))
-    finish(fig,'03_hours','Minimum 500 scheduled and 450 observed flights per cell.')
+    ax.tick_params(pad=7)
+    ax.set_xlabel('Scheduled departure hour (24-hour local time)',labelpad=10)
+    fig.colorbar(im,cax=fig.add_axes([.15,.155,.46,.022]),orientation='horizontal',
+                 format=PercentFormatter(100,0))
+    fig.legend(handles=[Patch(facecolor=insufficient,label='Insufficient data')],
+               loc='center left',bbox_to_anchor=(.68,.155),frameon=False)
+    fig.text(.055,.042,'Source: BTS | Four winters, 2022–26',fontsize=10,color=GRAY)
+    fig.text(.955,.042,'Minimum per cell: 500 scheduled and 450 observed flights.',
+             ha='right',fontsize=10,color=GRAY)
+    fig.savefig('figures/03_hours.png',dpi=190)
+    plt.close(fig)
+    print('PASS 03_hours')
 
     airlines = ops[ops.dim=='airline'].sort_values('delay_pct')
     # BTS On-Time airline selector. See docs/data_sources.md.
