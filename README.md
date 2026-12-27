@@ -4,12 +4,11 @@
 
 SEA’s delay rate was close to the national average, but the December 2022 snowfall episode highlights a recovery challenge. Cancellations rose from **8.53% during snowfall to 37.08% over the next three days**. The first priority for airline operations is to test a recovery handoff between shifts.
 
-| SEA departures scheduled | Delayed 15+ minutes | Canceled overall | Canceled on measurable-snow days |
-|---:|---:|---:|---:|
-| **143,579** | **20.49%** | **2.24%** | **7.14%** |
-| 361 dates | 28,765 of 140,366 observed | 3,213 of 143,579 scheduled | 428 of 5,993 scheduled on **14 dates** |
+![SEA winter overview. Of 143,579 scheduled departures, 111,601 (77.73%) departed without a 15-minute delay, 28,765 (20.03%) left at least 15 minutes late and 3,213 (2.24%) were canceled.](figures/00_overview.png)
 
-Independent portfolio study of domestic reporting-carrier departures across four winters, 2022–23 through 2025–26. Rates pool flight counts across 12 selected months (December–February). Delay rates exclude cancellations and include operated flights with valid departure observations.
+Independent portfolio study of domestic reporting-carrier departures on 361 dates across four winters (December–February, 2022–23 through 2025–26). Rates pool flight counts across 12 selected months.
+
+The same 28,765 delays represent **20.03% of all scheduled departures** and **20.49% of 140,366 observed departures**. The latter excludes cancellations. On **14 measurable-snow dates**, airlines canceled 428 of 5,993 scheduled flights (7.14%).
 
 ## SEA’s delay rate was 0.29 percentage points below the national rate
 
@@ -67,7 +66,7 @@ These proposals have no measured intervention effects or savings. See the [30/60
 
 - **Python and pandas** — Verify source checksums and stream 6,512,123 [BTS domestic departure records](https://www.transtats.bts.gov/TableInfo.asp?gnoyr_VQ=FGJ) in chunks.
 - **PostgreSQL and SQL** — Aggregate airport and national benchmarks, join SEA departures to [NOAA station USW00024233](https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND%3AUSW00024233/detail) by local date and reconcile row counts.
-- **Jupyter and Matplotlib** — Compare matched weather dates, test recovery thresholds and generate six charts from [reusable aggregates](docs/aggregate_exports.md).
+- **Jupyter and Matplotlib** — Compare matched weather dates, test recovery thresholds and generate the overview and six detailed charts from [reusable aggregates](docs/aggregate_exports.md).
 
 The selected flight-data coverage ends in February 2026. The 112 additional weather dates establish snowfall boundaries only. One precipitation observation and all daily average temperatures are missing.
 

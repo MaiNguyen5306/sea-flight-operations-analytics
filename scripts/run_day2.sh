@@ -6,6 +6,7 @@ export MPLCONFIGDIR="${MPLCONFIGDIR:-$PWD/.venv/mpl-cache}"
 .venv/bin/python -m src.national
 .venv/bin/python -m src.day2
 .venv/bin/python -m src.charts
+.venv/bin/python -m src.overview
 .venv/bin/python -m unittest discover -s tests
 for book in notebooks/*.ipynb
 do
