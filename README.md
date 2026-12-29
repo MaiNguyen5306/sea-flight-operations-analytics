@@ -6,7 +6,7 @@ SEA’s delay rate was close to the national average, but the December 2022 snow
 
 ![SEA winter overview. Of 143,579 scheduled departures, 111,601 (77.73%) departed without a 15-minute delay, 28,765 (20.03%) left at least 15 minutes late and 3,213 (2.24%) were canceled.](figures/00_overview.png)
 
-Scope: Domestic reporting-carrier departures across four winters (December–February, 2022–23 through 2025–26). Delay rates use observed departures, while cancellation rates use all scheduled departures.
+**Scope** — Domestic reporting-carrier departures across four winters (December–February, 2022–23 through 2025–26). The stacked bar and cancellation rates use all scheduled departures, including cancellations. The delay rate uses only operated flights with valid departure observations. The snow-day cancellation rate covers 14 dates with measurable snowfall and excludes trace snow.
 
 ## SEA’s delay rate was 0.29 percentage points below the national rate
 
@@ -22,13 +22,13 @@ SEA’s cancellation rate fell from **3.78% in 2022–23** to 0.88% in 2024–25
 
 ## Delay counts peaked at 11 a.m., rates at 8 p.m.
 
-The **11 a.m. hour** had the most delayed departures (3,146 of 12,532 observed). The **8 p.m. hour** had the highest eligible delay rate (27.50%, or 1,210 of 4,400).
+![SEA departures delayed 15+ minutes. At 11 AM, 3,146 of 12,532 observed departures were delayed (25.10%). At 8 PM, 1,210 of 4,400 were delayed (27.50%).](figures/03_hourly_comparison.png)
 
-![SEA delay rates by weekday and local scheduled departure hour. Blank cells fall below the sample thresholds.](figures/03_hours.png)
+**11 AM is the priority for managing volume.** Test gate readiness checks then, when the most flights were delayed. **8 PM is the priority for investigating risk.** A higher share of flights left late despite the smaller schedule.
 
 Alaska Airlines (AS) recorded the most delays (15,489 across 361 dates). Horizon Air (QX) had the highest eligible rate (31.86%), but appears only in December 2022. Rankings and heatmap cells require at least 500 scheduled and 450 observed departures.
 
-[Compare airline rates and counts](figures/04_airlines.png) · [Explore operational breakdowns](reports/day2/operations.csv)
+[View weekday/hour heatmap](figures/03_hours.png) · [Compare airline rates and counts](figures/04_airlines.png) · [Explore operational data](reports/day2/operations.csv)
 
 ## Delay rates rose 15.80 percentage points on measurable-snow days
 
@@ -68,7 +68,7 @@ These proposals have no measured intervention effects or savings. See the [30/60
 
 - **Python and pandas** — Verify source checksums and stream 6,512,123 [BTS domestic departure records](https://www.transtats.bts.gov/TableInfo.asp?gnoyr_VQ=FGJ) in chunks.
 - **PostgreSQL and SQL** — Aggregate airport and national benchmarks, join SEA departures to [NOAA station USW00024233](https://www.ncei.noaa.gov/cdo-web/datasets/GHCND/stations/GHCND%3AUSW00024233/detail) by local date and reconcile row counts.
-- **Jupyter and Matplotlib** — Compare matched weather dates, test recovery thresholds and generate the overview and six detailed charts from [reusable aggregates](docs/aggregate_exports.md).
+- **Jupyter and Matplotlib** — Compare matched weather dates, test recovery thresholds and generate the overview and seven detailed charts from [reusable aggregates](docs/aggregate_exports.md).
 
 The selected flight-data coverage ends in February 2026. The 112 additional weather dates establish snowfall boundaries only. One precipitation observation and all daily average temperatures are missing.
 

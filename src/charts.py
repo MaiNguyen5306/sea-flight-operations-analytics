@@ -1,4 +1,4 @@
-"""Build and verify the six Day 2 figures from compact exports."""
+"""Shared chart styling, overview export and detailed figures."""
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -33,6 +33,17 @@ def canvas(title, subtitle, **kw):
     return fig,axes
 
 
+def save_overview(fig):
+    """Trim the former notes area without rescaling the cards or stacked bar."""
+    from matplotlib.transforms import Bbox
+
+    fig.text(.05, .165, 'Sources: BTS · NOAA', fontsize=9, color=GRAY, va='center')
+    width, height = fig.get_size_inches()
+    bounds = Bbox.from_extents(0, .12 * height, width, height)
+    fig.savefig('figures/00_overview.png', dpi=190, bbox_inches=bounds)
+    plt.close(fig)
+
+
 def finish(fig,name,note):
     fig.text(.055,.045,'BTS  /  NOAA     •     Dec–Feb, 2022–23 through 2025–26     |     '+note,fontsize=9,color=GRAY)
     fig.savefig('figures/'+name+'.png',dpi=190)
@@ -57,42 +68,46 @@ def line(ax,x,y,**kwargs):
     return artist
 
 
-def generate():
-    b = read('benchmarks')
-    ops = read('operations').query('eligible')
+RATE_PANELS = [
+    ('delay_pct', 'Departure delay rate', '15+ minutes late among observed departures'),
+    ('cancel_pct', 'Cancellation rate', 'Canceled flights among all scheduled departures'),
+]
+
+
+def airport_chart(b):
     airports = {
-        'SEA': 'Seattle–Tacoma\nInternational Airport (SEA)',
+        'SEA': 'Seattle (SEA)',
         'National': 'U.S. national',
-        'PDX': 'Portland\nInternational Airport (PDX)',
-        'DEN': 'Denver\nInternational Airport (DEN)',
-        'MSP': 'Minneapolis–Saint Paul\nInternational Airport (MSP)',
+        'PDX': 'Portland (PDX)',
+        'DEN': 'Denver (DEN)',
+        'MSP': 'Minneapolis (MSP)',
     }
     all_b = b[b.period=='All'].set_index('label').loc[list(airports)]
     colors = [TEAL, '#58626e', '#94adbf', '#94adbf', '#94adbf']
-    fig,axes = canvas('Winter departure reliability by airport',
-        'Rates pool flight counts across all four winters. The national benchmark includes all four airports.',
-        ncols=2, sharey=True)
-    fig.subplots_adjust(left=.295, right=.965, top=.62, bottom=.13, wspace=.18)
-    panels = [
-        ('delay_pct', 'Departure delay rate', '15+ minutes late among observed departures'),
-        ('cancel_pct', 'Cancellation rate', 'Canceled flights among all scheduled departures'),
-    ]
-    for ax,(metric,title,subtitle) in zip(axes,panels):
+    fig,axes = plt.subplots(ncols=2, sharey=True, figsize=(12,5.35))
+    fig.subplots_adjust(left=.225, right=.965, top=.65, bottom=.12, wspace=.13)
+    fig.text(.055,.90,'Winter departure reliability by airport',fontsize=21,weight='bold')
+    fig.text(.055,.83,'Pooled departure rates across four winters.',color=GRAY)
+    for ax,(metric,title,subtitle) in zip(axes,RATE_PANELS):
         bars(ax,all_b[metric],list(airports.values()),colors,'','{:.2f}%')
         ax.text(0,1.15,title,transform=ax.transAxes,fontsize=14,weight='bold')
         ax.text(0,1.06,subtitle,transform=ax.transAxes,fontsize=10,color=GRAY)
     axes[0].invert_yaxis()
     axes[0].tick_params(axis='y',pad=14)
-    for tick in axes[0].get_yticklabels():
-        tick.set_multialignment('right')
     axes[0].get_yticklabels()[0].set(color=TEAL,weight='bold')
-    finish(fig,'01_airports','Panels use different scales. Airport traffic and network mix vary.')
+    fig.text(.055,.045,'Source: BTS · Dec–Feb, 2022–26 · Panels use different scales.',
+             fontsize=9,color=GRAY)
+    fig.savefig('figures/01_airports.png',dpi=190)
+    plt.close(fig)
+    print('PASS 01_airports')
 
-    titles = ['Delayed 15+ min  /  observed','Canceled  /  scheduled']
-    fig,axes = canvas('Four winters of departure performance',
-        'Each point represents a separate December–February window. Vertical scales differ.',ncols=2)
-    fig.subplots_adjust(top=.57)
-    for ax,(metric,title,subtitle) in zip(axes,panels):
+
+def winter_chart(b):
+    fig,axes = plt.subplots(ncols=2, figsize=(12,5.6))
+    fig.subplots_adjust(left=.12, right=.955, top=.635, bottom=.14, wspace=.32)
+    fig.text(.055,.90,'Four winters of departure performance',fontsize=21,weight='bold')
+    fig.text(.055,.83,'December–February of each winter.',color=GRAY)
+    for ax,(metric,title,subtitle) in zip(axes,RATE_PANELS):
         for label,color in COLORS.items():
             sub = b[(b.label==label)&(b.period!='All')].sort_values('period')
             line(ax,[s[2:4]+'–'+s[-2:] for s in sub.period],sub[metric],color=color,marker='o',
@@ -103,9 +118,61 @@ def generate():
         ax.text(0,1.06,subtitle,transform=ax.transAxes,fontsize=10,color=GRAY)
         ax.yaxis.set_major_formatter(PercentFormatter(100,1))
         ax.set_ylim(bottom=0)
-    fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',bbox_to_anchor=(.5,.765),ncol=5,frameon=False)
-    finish(fig,'02_winters','Rates use each winter’s full denominator.')
+    fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',bbox_to_anchor=(.5,.83),ncol=5,frameon=False)
+    fig.text(.055,.032,'Source: BTS · Panels use different scales.',fontsize=9,color=GRAY)
+    fig.savefig('figures/02_winters.png',dpi=190)
+    plt.close(fig)
+    print('PASS 02_winters')
 
+
+def hourly_comparison(ops):
+    """Compare scheduled local hours using eligible, pooled SEA departures."""
+    hours = ops.query("dim == 'hour' and period == 'All' and eligible").set_index('label')
+    selected = hours.loc[['11', '20']]
+    fig, axes = plt.subplots(ncols=2, sharey=True, figsize=(12, 3.1))
+    fig.subplots_adjust(left=.225, right=.965, top=.70, bottom=.08, wspace=.15)
+    fig.text(.045, .86, 'SEA departures by scheduled hour', fontsize=19, weight='bold')
+    fig.text(.96, .86, 'Local time  ·  Four winters, 2022–26', ha='right', color=GRAY)
+    for i, (hour, row) in enumerate(selected.iterrows()):
+        time = pd.Timestamp(2000, 1, 1, int(hour)).strftime('%I %p').lstrip('0')
+        axes[0].text(-.06, i-.10, time, transform=axes[0].get_yaxis_transform(),
+                     ha='right', va='center', weight='bold', fontsize=14)
+        axes[0].text(-.06, i+.20, f'{row.observed:,} observed departures',
+                     transform=axes[0].get_yaxis_transform(), ha='right', va='center',
+                     fontsize=10, color=GRAY)
+    for ax, metric, title, fmt in zip(axes, ['delayed', 'delay_pct'],
+                                      ['Delayed departures', 'Departure delay rate'],
+                                      ['{:,.0f}', '{:.2f}%']):
+        values = selected[metric]
+        peak = values.eq(hours[metric].max())
+        if not peak.any():
+            raise ValueError(f'Review hourly comparison after data update: {metric}')
+        artist = ax.barh([0, 1], values, height=.46,
+                         color=np.where(peak, TEAL, '#94adbf'))
+        np.testing.assert_allclose([p.get_x() for p in artist], 0)
+        np.testing.assert_allclose([p.get_width() for p in artist], values)
+        labels = ax.bar_label(artist, labels=[fmt.format(v) for v in values], padding=7,
+                              fontsize=12)
+        for label, highlight in zip(labels, peak):
+            if highlight:
+                label.set(color=TEAL, weight='bold')
+        ax.set_xlim(0, values.max()*1.33)
+        ax.set_ylim(1.5, -.5)
+        ax.set_title(title, loc='left', fontsize=13, color=NAVY, weight='bold', pad=5)
+        ax.set_axis_off()
+    fig.savefig('figures/03_hourly_comparison.png', dpi=190)
+    plt.close(fig)
+    print('PASS 03_hourly_comparison')
+
+
+def generate():
+    b = read('benchmarks')
+    ops = read('operations').query('eligible')
+    airport_chart(b)
+    winter_chart(b)
+    hourly_comparison(ops)
+
+    titles = ['Delayed 15+ min  /  observed','Canceled  /  scheduled']
     grid = ops[ops.dim=='grid'].copy()
     grid[['dow','hour']] = grid.label.str.split('-',expand=True).astype(int)
     matrix = grid.pivot(index='dow',columns='hour',values='delay_pct').reindex(index=range(1,8),columns=range(24))
