@@ -36,7 +36,7 @@ On measurable-snow days, **35.29%** of observed departures were delayed (1,964 o
 
 ![SEA delay and cancellation rates for zero, trace and measurable snow. Cancellations ranged from 1.95% on zero-snow days to 7.14% on measurable-snow days.](figures/05_snow.png)
 
-Matching each snow date to zero-snow dates by month and weekday gave a median delay gap of **9.83 percentage points**, with each snow date weighted equally. Twelve of the 14 dates fell in the first winter. Daily station readings cannot establish what caused an individual flight disruption.
+Matching each snow date to zero-snow dates by month and weekday gave a median delay gap of **9.83 percentage points**, with each snow date weighted equally. Flight volumes and schedule mix differed across categories. Twelve of the 14 measurable-snow dates fell in the first winter. Daily station readings cannot establish what caused an individual flight disruption.
 
 ## December 2022 cancellations rose after snowfall ended
 

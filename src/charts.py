@@ -165,6 +165,25 @@ def hourly_comparison(ops):
     print('PASS 03_hourly_comparison')
 
 
+def snowfall_chart():
+    snow = read('weather').query("dim == 'snow'").set_index('label').loc[['zero', 'trace', 'measurable']]
+    labels = [f'{name.capitalize()} snow ({days} days)' for name, days in snow.days.items()]
+    fig, axes = plt.subplots(ncols=2, sharey=True, figsize=(12, 4.45))
+    fig.subplots_adjust(left=.275, right=.97, top=.60, bottom=.14, wspace=.15)
+    fig.text(.05, .89, 'SEA disruption rates by snowfall', fontsize=21, weight='bold')
+    fig.text(.05, .81, 'Flight-weighted rates by daily snowfall category.', color=GRAY)
+    for ax, (metric, title, subtitle) in zip(axes, RATE_PANELS):
+        bars(ax, snow[metric], labels, [TEAL, '#8caabb', GOLD], '', '{:.2f}%')
+        ax.text(0, 1.19, title, transform=ax.transAxes, fontsize=14, weight='bold')
+        ax.text(0, 1.07, subtitle, transform=ax.transAxes, fontsize=10, color=GRAY)
+    axes[0].invert_yaxis()
+    axes[0].tick_params(axis='y', pad=12)
+    fig.text(.05, .045, 'Sources: BTS · NOAA · Panels use different scales.', fontsize=9, color=GRAY)
+    fig.savefig('figures/05_snow.png', dpi=190)
+    plt.close(fig)
+    print('PASS 05_snow')
+
+
 def generate():
     b = read('benchmarks')
     ops = read('operations').query('eligible')
@@ -217,39 +236,102 @@ def generate():
         bars(ax,airlines[metric],labels,color,title,fmt)
     finish(fig,'04_airlines','Minimum 500 scheduled and 450 observed flights per carrier.')
 
-    snow = read('weather').query("dim=='snow'").set_index('label').loc[['measurable','trace','zero']]
-    fig,axes = canvas('SEA disruption rates by daily snowfall',
-        'Daily observations at Sea-Tac  •  Groups pool flights across dates and differ in size and schedule mix.',ncols=2)
-    fig.subplots_adjust(left=.18,wspace=.58)
-    labels = [f'{s.title()}  ({n} days)' for s,n in zip(snow.index,snow.days)]
-    for ax,metric,title in zip(axes,RATES,titles):
-        bars(ax,snow[metric],labels,[GOLD,'#8caabb',TEAL],title,'{:.2f}%')
-    finish(fig,'05_snow','Daily associations cannot establish individual flight causes.')
+    snowfall_chart()
 
+    recovery_charts()
+
+
+def recovery_charts():
     events = read('events')
     tl = read('timeline')
-    fig,axes = canvas('SEA recovery after significant snowfall',
-        'Daily rate minus matched baseline (pp)   •   Teal = delays     Orange = cancellations     Shading = snowfall episode',
-        nrows=len(events),sharex=True,sharey=True)
-    fig.subplots_adjust(left=.26,hspace=.28,top=.70,bottom=.17)
-    for ax,e in zip(axes,events.itertuples()):
-        g = tl[tl.event==e.event]
+    phases = read('phases')
+    event = events.set_index('event').loc['2022-12-18']
+    phase = phases[phases.event == event.name].set_index('phase').loc[['before', 'during', 'after']]
+    start, end = pd.Timestamp(event.name), pd.Timestamp(event.end)
+    day = pd.Timedelta(days=1)
+    windows = [(start-phase.loc['before','days']*day, start-day), (start, end),
+               (end+day, end+phase.loc['after','days']*day)]
+    daily = read('daily').set_index('date')
+    daily.index = pd.to_datetime(daily.index)
+    labels = []
+    for (name, row), (first, last) in zip(phase.iterrows(), windows):
+        subset = daily.loc[first:last]
+        np.testing.assert_equal(len(subset), row.days)
+        for field in ['observed', 'delayed', 'scheduled', 'cancelled']:
+            np.testing.assert_equal(subset[field].sum(), row[field])
+        labels.append(f'{name.title()} snowfall\n{first:%b %d}–{last:%d}')
+
+    fig, ax = plt.subplots(figsize=(12, 5.4))
+    fig.subplots_adjust(left=.09, right=.96, top=.73, bottom=.21)
+    fig.text(.05, .89, 'SEA departure disruptions in December 2022', fontsize=21, weight='bold')
+    x = np.arange(len(phase))
+    for metric, offset, color, title in zip(RATES, [-.16, .16], [TEAL, GOLD],
+                                            ['Departure delay rate', 'Cancellation rate']):
+        group = ax.bar(x+offset, phase[metric], width=.29, color=color, label=title)
+        np.testing.assert_allclose([bar.get_height() for bar in group], phase[metric])
+        ax.bar_label(group, labels=[f'{v:.2f}%' for v in phase[metric]], padding=5,
+                     color=color, weight='bold', fontsize=12)
+    ax.set_xticks(x, labels)
+    ax.tick_params(axis='both', pad=8)
+    ax.set_yticks(range(0, 81, 20))
+    ax.set_ylim(0, 80)
+    ax.yaxis.set_major_formatter(PercentFormatter(100, 0))
+    ax.grid(axis='y')
+    ax.legend(loc='lower left', bbox_to_anchor=(0, 1.04), ncol=2, frameon=False, borderaxespad=0)
+    fig.text(.05, .046, 'Sources: BTS · NOAA', fontsize=9, color=GRAY)
+    fig.text(.96, .046, 'Delays: 15+ minutes among observed departures   ·   Cancellations: all scheduled departures',
+             ha='right', fontsize=9, color=GRAY)
+    fig.savefig('figures/06_recovery_phases.png', dpi=190)
+    plt.close(fig)
+    print('PASS 06_recovery_phases')
+
+    from matplotlib.lines import Line2D
+    snow, excluded = '#dceaf2', '#eceef0'
+    fig, axes = plt.subplots(figsize=(12, 7.6), nrows=len(events), sharex=True, sharey=True)
+    fig.subplots_adjust(left=.23, right=.96, hspace=.30, top=.735, bottom=.175)
+    fig.text(.05, .92, 'SEA recovery after significant snowfall', fontsize=21, weight='bold')
+    handles = [
+        Line2D([], [], color=TEAL, marker='o', ms=4, label='Departure delay gap'),
+        Line2D([], [], color=GOLD, marker='o', ms=4, label='Cancellation gap'),
+        Patch(facecolor=snow, label='Snowfall episode'),
+        Patch(facecolor=excluded, label='Excluded follow-up'),
+        Line2D([], [], color=GRAY, ls='--', label='Recovery threshold (+2 percentage points)'),
+    ]
+    fig.legend(handles=handles, loc='upper left', bbox_to_anchor=(.05,.89),
+               ncol=3, fontsize=10, frameon=False, borderaxespad=0, columnspacing=2.5)
+    fig.text(.17, .757, 'Snowfall onset', ha='right', fontsize=10, weight='bold')
+    fig.text(.23, .757, 'Daily rate minus matched zero-snow median (percentage points)', fontsize=10, color=GRAY)
+    for ax, e in zip(axes, events.itertuples()):
+        g = tl[tl.event == e.event].sort_values('date')
         x = (pd.to_datetime(g.date)-pd.Timestamp(e.end)).dt.days
-        ax.axvspan((pd.Timestamp(e.event)-pd.Timestamp(e.end)).days-.45,.45,color='#dceaf2')
-        ax.axhline(2,color=GRAY,ls='--',lw=1)
-        for metric,base,color in zip(RATES,['normal_delay','normal_cancel'],[TEAL,GOLD]):
-            line(ax,x,g[metric]-g[base],color=color,marker='o',ms=3,lw=1.6)
-        status = f'Day {int(e.days_2pp)}' if pd.notna(e.days_2pp) else 'Unresolved'
-        ax.text(-.065,.5,e.event+(' *' if e.partial else '')+'\n'+status,va='center',ha='right',
-                transform=ax.transAxes,fontsize=10,weight='bold')
+        ax.axvspan((pd.Timestamp(e.event)-pd.Timestamp(e.end)).days-.5, .5, color=snow)
+        if e.followup < 14:
+            ax.axvspan(e.followup+.5, 14.5, color=excluded)
+        ax.axhline(2, color=GRAY, ls='--', lw=1.2)
+        gaps = []
+        for metric, base, color in zip(RATES, ['normal_delay','normal_cancel'], [TEAL,GOLD]):
+            gap = g[metric]-g[base]
+            gaps.append(gap)
+            line(ax, x, gap, color=color, marker='o', ms=3, lw=1.6)
+        np.testing.assert_array_equal(x[x>0], np.arange(1, e.followup+1))
+        ok = (x>0) & (gaps[0]<=2) & (gaps[1]<=2)
+        pairs = x[ok & ok.shift(-1, fill_value=False)]
+        recovered = not pairs.empty
+        np.testing.assert_equal(e.status, 'recovered' if recovered else 'unresolved')
+        np.testing.assert_equal(e.days_2pp, pairs.iloc[0] if recovered else np.nan)
+        status = f'Recovered day {int(e.days_2pp)}' if recovered else 'Unresolved'
+        ax.text(-.082, .5, e.event+(' *' if e.partial else '')+'\n'+status, va='center',
+                ha='right', transform=ax.transAxes, fontsize=10, weight='bold')
         ax.set_yticks([0,40])
-        ax.tick_params(labelsize=8)
-        if e.followup<14:
-            ax.axvspan(e.followup+.5,14.5,color='#f1f3f5')
+        ax.tick_params(labelsize=9, pad=4)
     axes[-1].set_xticks(range(-6,15,2))
     axes[-1].set_xlim(-6.5,14.5)
-    axes[-1].set_xlabel('Days from final snow day   /   Dashed line = +2 pp threshold for both rates on two successive days',fontsize=10)
-    finish(fig,'06_recovery','Labels show onset. * Partial flight coverage. Gray marks excluded follow-up.')
+    axes[-1].set_xlabel('Days from final snowfall   ·   Day 0 = final snowfall day', labelpad=7)
+    fig.text(.05,.064,'Recovery starts on the first of two consecutive days with both gaps at or below the threshold.',fontsize=10)
+    fig.text(.05,.025,'Sources: BTS · NOAA    |    * Partial flight coverage at onset.',fontsize=9,color=GRAY)
+    fig.savefig('figures/06_recovery.png', dpi=190)
+    plt.close(fig)
+    print('PASS 06_recovery')
 
 
 if __name__=='__main__':
