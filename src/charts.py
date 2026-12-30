@@ -3,6 +3,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import PercentFormatter
 import pandas as pd
@@ -285,7 +286,6 @@ def recovery_charts():
     plt.close(fig)
     print('PASS 06_recovery_phases')
 
-    from matplotlib.lines import Line2D
     snow, excluded = '#dceaf2', '#eceef0'
     fig, axes = plt.subplots(figsize=(12, 7.6), nrows=len(events), sharex=True, sharey=True)
     fig.subplots_adjust(left=.23, right=.96, hspace=.30, top=.735, bottom=.175)
@@ -326,9 +326,9 @@ def recovery_charts():
         ax.tick_params(labelsize=9, pad=4)
     axes[-1].set_xticks(range(-6,15,2))
     axes[-1].set_xlim(-6.5,14.5)
-    axes[-1].set_xlabel('Days from final snowfall   ·   Day 0 = final snowfall day', labelpad=7)
-    fig.text(.05,.064,'Recovery starts on the first of two consecutive days with both gaps at or below the threshold.',fontsize=10)
-    fig.text(.05,.025,'Sources: BTS · NOAA    |    * Partial flight coverage at onset.',fontsize=9,color=GRAY)
+    axes[-1].set_xlabel('Relative day   ·   Day 0 = final snowfall day', labelpad=7)
+    fig.text(.05,.798,'Recovery starts on the first of two consecutive days with both gaps at or below the threshold.',fontsize=10)
+    fig.text(.05,.043,'Sources: BTS · NOAA    |    * Partial flight coverage at onset.',fontsize=9,color=GRAY)
     fig.savefig('figures/06_recovery.png', dpi=190)
     plt.close(fig)
     print('PASS 06_recovery')
